@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import abc
 import enum
+import functools
 import logging
 import typing
 
@@ -28,7 +29,8 @@ DEFAULT_STEP: typing.Final[float] = 1 / 30
 _logger = logging.getLogger("pyf16.simulation")
 
 
-class Integrator(enum.StrEnum):
+@functools.total_ordering
+class Integrator(enum.Enum):
     """F16 simulation integration method.
 
     `EULER` is a 1st-order integration method that does not consider any higher-order derivatives.
@@ -41,25 +43,25 @@ class Integrator(enum.StrEnum):
     [Runge-Kutta]: https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.RK45.html
     """
 
-    EULER = "euler"
-    RK45 = "rk45"
+    EULER = 0
+    RK45 = 1
 
-    @typing.override
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, Integrator):
             return NotImplemented
 
         return self is Integrator.EULER and other is Integrator.RK45
 
-    @typing.override
-    def __gt__(self, other: object) -> bool:
-        if not isinstance(other, Integrator):
-            return NotImplemented
+    def as_str(self) -> typing.Literal["euler", "rk45"]:
+        match self:
+            case Integrator.EULER:
+                return "euler"
+            case Integrator.RK45:
+                return "rk45"
 
-        return self is Integrator.RK45 and other is Integrator.EULER
 
-
-class DynamicsModel(enum.StrEnum):
+@functools.total_ordering
+class DynamicsModel(enum.Enum):
     """F16 simulation dynamics model.
 
     `STEVENS` is a lookup-table based method, which has less precision but evaluates quickly.
@@ -70,22 +72,21 @@ class DynamicsModel(enum.StrEnum):
     precision of the model. Thus, `STEVENS` < `MORELLI`.
     """
 
-    STEVENS = "stevens"
-    MORELLI = "morelli"
+    STEVENS = 0
+    MORELLI = 1
 
-    @typing.override
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, DynamicsModel):
             return NotImplemented
 
         return self is DynamicsModel.STEVENS and other is DynamicsModel.MORELLI
 
-    @typing.override
-    def __gt__(self, other: object) -> bool:
-        if not isinstance(other, DynamicsModel):
-            return NotImplemented
-
-        return self is DynamicsModel.MORELLI and other is DynamicsModel.STEVENS
+    def as_str(self) -> typing.Literal["stevens", "morelli"]:
+        match self:
+            case DynamicsModel.STEVENS:
+                return "stevens"
+            case DynamicsModel.MORELLI:
+                return "morelli"
 
 
 class _StateDict(typing_extensions.TypedDict):
@@ -206,7 +207,7 @@ class Simulator(_Simulator[TimedState]):
         _logger.debug("F16 dynamics model: %s", self.dynamics.value)
         _logger.debug("F16 Initial State: %s", x0)
 
-        ap.llc.model_str = self.dynamics.value
+        ap.llc.model_str = self.dynamics.as_str()
 
         with streams_to_logger(_logger, stdout=True, stderr=False):
             result = f16sim.run_f16_sim(
@@ -214,7 +215,7 @@ class Simulator(_Simulator[TimedState]):
                 tmax=t_max,
                 ap=ap,
                 step=self.step_size,
-                integrator_str=self.integrator.value,
+                integrator_str=self.integrator.as_str(),
                 extended_states=False,
                 custom_stop_func=_wrap_stop_func(stop_func),
             )
@@ -252,7 +253,7 @@ class ExtendedSimulator(_Simulator[TimedStateExt]):
         _logger.debug("F16 dynamics model: %s", self.dynamics.value)
         _logger.debug("F16 Initial State: %s", x0)
 
-        ap.llc.model_str = self.dynamics.value
+        ap.llc.model_str = self.dynamics.as_str()
 
         with streams_to_logger(_logger, stdout=True, stderr=False):
             result = f16sim.run_f16_sim(
@@ -260,7 +261,7 @@ class ExtendedSimulator(_Simulator[TimedStateExt]):
                 tmax=t_max,
                 ap=ap,
                 step=self.step_size,
-                integrator_str=self.integrator.value,
+                integrator_str=self.integrator.as_str(),
                 extended_states=True,
                 custom_stop_func=_wrap_stop_func(stop_func),
             )
