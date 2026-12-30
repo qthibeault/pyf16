@@ -51,6 +51,13 @@ class Integrator(enum.StrEnum):
 
         return self is Integrator.EULER and other is Integrator.RK45
 
+    @typing.override
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Integrator):
+            return NotImplemented
+
+        return self is Integrator.RK45 and other is Integrator.EULER
+
 
 class DynamicsModel(enum.StrEnum):
     """F16 simulation dynamics model.
@@ -72,6 +79,13 @@ class DynamicsModel(enum.StrEnum):
             return NotImplemented
 
         return self is DynamicsModel.STEVENS and other is DynamicsModel.MORELLI
+
+    @typing.override
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, DynamicsModel):
+            return NotImplemented
+
+        return self is DynamicsModel.MORELLI and other is DynamicsModel.STEVENS
 
 
 class _StateDict(typing_extensions.TypedDict):
